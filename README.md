@@ -56,7 +56,7 @@ An OpenAI-compatible gateway in front of Groq, OpenRouter, OpenAI and self-hoste
 
 - Per-key token-bucket rate limits and daily dollar budgets, retries with backoff and jitter, fallback to the next provider, and a circuit breaker per provider and model that skips a failing target for a cooldown.
 - Token and cost accounting on every response, an exact-match response cache, Prometheus metrics, and OpenTelemetry spans that join the caller's trace.
-- Adds about 44 µs per non-streaming request over a direct call to a local fake upstream (median of 10 runs on an Apple M3: 78.9 µs against 34.7 µs). Streaming, the cache, retries, failover and a deployed instance are not measured ([docs/BENCHMARKS.md](https://github.com/shreyashyadav1/switchyard/blob/main/docs/BENCHMARKS.md)).
+- Adds about 45 µs per non-streaming request over a direct call to a local fake upstream (median of 10 runs on an Apple M3: 79.9 µs against 35.1 µs). Streaming and the cache have so far been measured only in macOS Low Power Mode, and retries, failover and a deployed instance are not measured ([docs/BENCHMARKS.md](https://github.com/shreyashyadav1/switchyard/blob/main/docs/BENCHMARKS.md)).
 - A Terraform module for Google Cloud Run sized for the free tier, and Kustomize manifests for Kubernetes; CI runs `terraform validate` and kubeconform on them.
 
 Go · OpenTelemetry · Prometheus · Terraform · Cloud Run · Kustomize
@@ -69,12 +69,12 @@ Reads claim PDFs and scans (PyMuPDF for text layers, Tesseract OCR for scanned p
 
 Measured on a synthetic, labelled dataset of 60 fictional documents, 216 answerable questions and 206 claims ([method and caveats](https://github.com/shreyashyadav1/intelliclaim-ai/blob/master/backend/evals/README.md)):
 
-- Retrieval: top-5 recall went from 0.653 with vector search to 0.907 with hybrid BM25 + vector search, and to 1.000 once chunks containing the exact document number named in the question go first. That last step was designed on this dataset's misses, so the 1.000 is in-sample.
+- Retrieval: top-5 recall went from 0.653 with vector search to 0.907 with hybrid BM25 + vector search, and to 1.000 once chunks containing the exact document number named in the question go first. That last step was designed on this dataset's misses, so the 1.000 is in-sample. On 30 held-out documents written from different templates (108 questions), the same retriever reaches 0.935 ([held-out set](https://github.com/shreyashyadav1/intelliclaim-ai/blob/master/backend/evals/README.md#held-out-set)).
 - RAG answers through the API with Groq `gpt-oss-120b`: 216 of 216 correct after the retrieval fixes, up from 189 of 215 before them, with citation precision 1.000. Also in-sample.
 - Extraction: micro-F1 0.986 on the 60 synthetic documents (text-layer PDFs). In-sample as well, because the prompt was fixed after looking at failures on the same documents.
 - Risk scoring: PR-AUC 0.805 for the rules alone and 0.883 with the LLM review, on the 206 synthetic claims.
 
-It also has an MCP server with four read-only tools for agents, OpenTelemetry tracing that records the tokens and cost of every model call and adds the spend to the document or claim, and 531 backend tests (91% line coverage) that run in CI next to an evaluation job that fails when a metric drops below its threshold.
+It also has an MCP server with four read-only tools for agents, OpenTelemetry tracing that records the tokens and cost of every model call and adds the spend to the document or claim, and 605 backend tests (94% line coverage) that run in CI next to an evaluation job that fails when a metric drops below its threshold.
 
 FastAPI · Groq · LangChain · LlamaIndex · ChromaDB · fastembed · MongoDB · React · MCP · OpenTelemetry · Docker
 
@@ -84,7 +84,7 @@ FastAPI · Groq · LangChain · LlamaIndex · ChromaDB · fastembed · MongoDB �
 
 The browser streams microphone audio over a WebSocket to FastAPI, which forwards it to Deepgram (nova-2 with speaker diarization). Final transcript segments get a per-meeting sequence number and fan out to every viewer, relayed through Redis when it is available. From the transcript, Groq (`gpt-oss-120b`) writes a summary, action items, decisions, open questions and a follow-up email as validated JSON.
 
-- Load test: 200 concurrent streaming meetings with transcript delivery (server emit to client receive) at p95 2.2 ms, and no errors, sequence gaps or duplicates. It ran in mock transcription mode with the server and the load generator on one 8 GB laptop, so it measures the server's WebSocket path, not Deepgram ([loadtest/RESULTS.md](https://github.com/shreyashyadav1/MeetSense/blob/master/loadtest/RESULTS.md)).
+- Load test: 200 concurrent streaming meetings with transcript delivery (server emit to client receive) at p95 2.2 ms, and no errors, sequence gaps or duplicates. It ran in mock transcription mode with the server and the load generator on one 8 GB laptop, so it measures the server's WebSocket path, not Deepgram, and it was run before the per-socket queues were bounded ([loadtest/RESULTS.md](https://github.com/shreyashyadav1/MeetSense/blob/master/loadtest/RESULTS.md)).
 - Exports approved action items to GitHub Issues idempotently: each issue carries a hidden marker with a hash of its action item, so a retry or a double click reuses the existing issue instead of filing a duplicate.
 
 React 19 · TypeScript · FastAPI · WebSockets · Deepgram · Groq · Redis · PostgreSQL
